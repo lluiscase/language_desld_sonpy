@@ -17,16 +17,38 @@ EXTENSO = {
     "dez": 10, "onze": 11, "doze": 12, "vinte": 20, "trinta": 30, "cem": 100, "mil": 1000,
 }
 PRONOMES = {"ela", "ele"}
+PRONOMES_POSSE = ("dele", "dela")
+ARTIGOS = ("o", "a", "os", "as")
 TODOS = {"todas", "todos"}
-POSSESSIVOS = {"suas", "seus", "sua", "seu", "as", "os"}
+POSSESSIVOS = {"suas", "seus", "sua", "seu", "as", "os", "a", "o"}
 PARADAS_ITEM = {
     "para", "pra", "ao", "aos", "a", "que", "do", "quanto", "entao", "faca",
-    "e", "ou", "ela", "ele", "senao", "por",
+    "e", "ou", "ela", "ele", "dele", "dela", "senao", "por",
 }
 RESERVADAS = {
     "se", "senao", "entao", "enquanto", "faca", "repita", "vezes", "fim", "capitulo",
     "mostre", "conte", "leia", "narrador", "e", "ou", "nao", "tudo",
 }
+
+CONECTIVOS_INICIO = (
+    ("certo", "dia"),
+    ("um", "dia"),
+    ("em", "seguida"),
+    ("por", "fim"),
+    ("enquanto", "isso"),
+    ("alem", "disso"),
+    ("no", "dia", "seguinte"),
+    ("mais", "tarde"),
+    ("de", "repente"),
+    ("entao",),
+    ("depois",),
+    ("logo",),
+    ("assim",),
+    ("finalmente",),
+    ("mas",),
+    ("porem",),
+    ("contudo",),
+)
 
 VERBOS_GANHAR = {"ganha", "recebe", "compra", "colhe", "encontra", "acha"}
 VERBOS_PERDER = {"perde", "gasta", "come", "vende", "usa", "bebe"}
@@ -110,6 +132,19 @@ class Parser:
         while self.atual().tipo in (NOVA_LINHA, PONTO, VIRGULA):
             self.avancar()
 
+    def pular_conectivos(self):
+        while True:
+            consumiu = False
+            if self.eh("e") and any(self.eh(*p, k=1) for p in CONECTIVOS_INICIO):
+                self.avancar()
+            for palavras in CONECTIVOS_INICIO:
+                if self.aceitar(*palavras):
+                    self.aceitar_simbolo(VIRGULA)
+                    consumiu = True
+                    break
+            if not consumiu:
+                break
+
     def fim_de_instrucao(self):
         tok = self.atual()
         if tok.tipo in (PONTO, VIRGULA, NOVA_LINHA, FIM) or self.eh("senao"):
@@ -134,7 +169,10 @@ class Parser:
         return Programa(1, instrucoes)
 
     def instrucao(self, topo=False):
+        self.pular_conectivos()
         tok = self.atual()
+        if tok.tipo == FIM:
+            return []
         if self.eh("se"):
             return [self.se()]
         if self.eh("enquanto"):
@@ -151,11 +189,29 @@ class Parser:
         self.fim_de_instrucao()
         return resultado
 
+    def _tem_continuacao_simples(self):
+        if self.eh("e"):
+            return True
+        if self.atual().tipo == VIRGULA:
+            prox = self.atual(1)
+            if prox.tipo in (NOVA_LINHA, FIM, PONTO) or self.eh("senao", k=1):
+                return False
+            return True
+        return False
+
     def sequencia_simples(self):
-        resultado = self.simples()
-        while self.eh("e"):
-            self.avancar()
-            resultado.extend(self.simples())
+        resultado, sujeito_atual = self.simples()
+        while self._tem_continuacao_simples():
+            if self.atual().tipo == VIRGULA:
+                self.avancar()
+                self.aceitar("e")
+            else:
+                self.avancar()
+            self.pular_conectivos()
+            nos, novo_sujeito = self.simples(sujeito_implicito=sujeito_atual)
+            resultado.extend(nos)
+            if novo_sujeito is not None:
+                sujeito_atual = novo_sujeito
         return resultado
 
     def abrir_bloco(self):
@@ -279,71 +335,95 @@ class Parser:
         return Nome(chave_capitulo(palavras), " ".join(palavras))
 
 
-    def simples(self):
+    def eh_verbo_de_texto(self):
+        return (
+            self.eh("mora", "em")
+            or self.eh("se", "chama")
+            or self.eh("chama-se")
+            or self.eh("trabalha", "como")
+            or self.eh("esta", "em")
+            or self.eh(("e", "esta"))
+        )
+
+    def eh_inicio_predicado(self):
+        if self.eh(VERBOS_TER) or self.eh("comeca", "com") or self.eh("inicia", "com"):
+            return True
+        if self.eh(VERBOS_GANHAR) or self.eh(VERBOS_PERDER) or self.eh(VERBOS_DAR) or self.eh(VERBOS_FALA):
+            return True
+        if self.eh(("multiplica", "divide", "dobra", "triplica")):
+            return True
+        return self.eh_verbo_de_texto()
+
+    def simples(self, sujeito_implicito=None):
         tok = self.atual()
 
-        if self.eh("mostre"):
-            self.avancar()
-            self.aceitar(("o", "a", "os", "as"))
-            if self.aceitar(("tudo", "todos")):
-                return [Mostre(tok.linha, None)]
-            return [Mostre(tok.linha, self.sujeito(atualizar=False))]
-
-        if self.eh(("conte", "leia", "releia")):
-            self.avancar()
-            self.aceitar(("o", "a"))
-            self.esperar_palavra("capitulo", descricao="capítulo")
-            return [Chamada(tok.linha, self.nome_capitulo())]
-
-        if self.eh("narrador") or tok.tipo == TEXTO:
-            if tok.tipo == PALAVRA:
+        if sujeito_implicito is not None and self.eh_inicio_predicado():
+            sujeito = sujeito_implicito
+        else:
+            if self.eh("mostre"):
                 self.avancar()
-                self.aceitar_simbolo(DOIS_PONTOS)
-            return [Narracao(tok.linha, self.texto())]
+                self.aceitar(ARTIGOS)
+                if self.aceitar(("tudo", "todos")):
+                    return [Mostre(tok.linha, None)], None
+                return [Mostre(tok.linha, self.sujeito(atualizar=False))], None
 
-        if self.eh(("o", "a", "os", "as")):
-            return [self.atributo_de()]
+            if self.eh(("conte", "leia", "releia")):
+                self.avancar()
+                self.aceitar(("o", "a"))
+                self.esperar_palavra("capitulo", descricao="capítulo")
+                return [Chamada(tok.linha, self.nome_capitulo())], None
 
-        if self.eh_pergunta():
-            return [self.pergunta()]
+            if self.eh("narrador") or tok.tipo == TEXTO:
+                if tok.tipo == PALAVRA:
+                    self.avancar()
+                    self.aceitar_simbolo(DOIS_PONTOS)
+                return [Narracao(tok.linha, self.texto())], None
 
-        if tok.tipo == PALAVRA and self.eh_operacao_implicita():
-            return [self.operacao_implicita()]
+            if self.eh_atributo_de():
+                no, sujeito = self.atributo_de()
+                return [no], sujeito
 
-        sujeito = self.sujeito()
+            if self.eh_pergunta():
+                return [self.pergunta()], None
+
+            if tok.tipo == PALAVRA and self.eh_operacao_implicita():
+                return [self.operacao_implicita()], self.ultimo_sujeito
+
+            sujeito = self.sujeito()
+
         verbo = self.atual()
 
-        if self.aceitar(VERBOS_TER):
+        if self.aceitar(VERBOS_TER) or self.aceitar("comeca", "com") or self.aceitar("inicia", "com"):
             if not self.inicio_quantidade():
                 self.erro(f"Esperava uma quantidade depois de '{verbo.valor}' (ex.: {sujeito.exibicao} tem 3 maçãs)")
-            return self.lista_quantidades(lambda v, item: Declaracao(verbo.linha, sujeito, item, v))
+            return self.lista_quantidades(lambda v, item: Declaracao(verbo.linha, sujeito, item, v)), sujeito
         if self.aceitar(VERBOS_GANHAR):
-            return self.lista_quantidades(lambda v, item: Operacao(verbo.linha, sujeito, item, "+", v))
+            return self.lista_quantidades(lambda v, item: Operacao(verbo.linha, sujeito, item, "+", v)), sujeito
         if self.aceitar(VERBOS_PERDER):
             return self.lista_quantidades(
                 lambda v, item: Operacao(verbo.linha, sujeito, item, "-", v), permitir_tudo=True
-            )
+            ), sujeito
         if self.eh(("multiplica", "divide")):
-            return [self.multiplica_divide(sujeito)]
+            return [self.multiplica_divide(sujeito)], sujeito
         if self.eh(("dobra", "triplica")):
             fator = 2 if self.avancar().norm == "dobra" else 3
-            return [Operacao(verbo.linha, sujeito, self.item(), "*", fator)]
+            return [Operacao(verbo.linha, sujeito, self.item(), "*", fator)], sujeito
         if self.aceitar(VERBOS_DAR):
             valor = self.quantidade(permitir_tudo=True)
             item = self.item()
             if not self.aceitar(("para", "pra", "a", "ao")):
                 self.erro("Esperava 'para' antes de quem recebe")
             recebedor = self.sujeito(atualizar=False, diferente_de=sujeito)
-            return [Transferencia(verbo.linha, sujeito, recebedor, item, valor)]
+            return [Transferencia(verbo.linha, sujeito, recebedor, item, valor)], sujeito
         if self.aceitar(VERBOS_FALA):
             self.aceitar_simbolo(DOIS_PONTOS)
-            return [Fala(verbo.linha, sujeito, verbo.valor.lower(), self.texto())]
+            return [Fala(verbo.linha, sujeito, verbo.valor.lower(), self.texto())], sujeito
 
         atributo = self.verbo_de_texto()
         if atributo is not None:
             if self.atual().tipo != TEXTO:
                 self.erro('Coloque o texto entre aspas (ex.: Maria mora em "Recife")')
-            return [DefinirTexto(verbo.linha, sujeito, atributo, self.texto())]
+            return [DefinirTexto(verbo.linha, sujeito, atributo, self.texto())], sujeito
 
         self.erro(
             f"Não entendi o que '{sujeito.exibicao}' faz: verbos conhecidos são tem, ganha, perde, "
@@ -399,18 +479,46 @@ class Parser:
             self.erro(f"De quem é '{' '.join(palavras)}'? Cite um personagem antes", tok, mostrar_encontrado=False)
         return Operacao(tok.linha, self.ultimo_sujeito, Nome(*chave_item(palavras)), op, valor)
 
+    def eh_atributo_de(self):
+        if not self.eh(ARTIGOS):
+            return False
+        j = 1
+        while self.atual(j).tipo == PALAVRA and self.atual(j).norm not in ("de", "dele", "dela"):
+            j += 1
+        if j == 1:
+            return False
+        if self.eh(PRONOMES_POSSE, k=j):
+            return self.eh("e", k=j + 1)
+        if self.eh("de", k=j):
+            k = j + 1
+            if self.eh(ARTIGOS, k=k):
+                k += 1
+            return self.atual(k).tipo == PALAVRA and self.eh("e", k=k + 1)
+        return False
+
     def atributo_de(self):
         tok = self.avancar()
         palavras = []
-        while self.atual().tipo == PALAVRA and not self.eh("de"):
+        while self.atual().tipo == PALAVRA and self.atual().norm not in ("de", "dele", "dela"):
             palavras.append(self.avancar().valor)
-        if not palavras or not self.aceitar("de"):
+        if not palavras:
             self.erro("Esperava 'O <atributo> de <personagem> é \"<texto>\"'", tok)
-        sujeito = self.sujeito()
+        if self.eh(PRONOMES_POSSE):
+            pron = self.avancar()
+            if not self.recentes:
+                self.erro(
+                    f"Não sei a quem '{pron.valor}' se refere: cite o personagem antes",
+                    pron, mostrar_encontrado=False,
+                )
+            sujeito = self.recentes[0]
+        elif self.aceitar("de"):
+            sujeito = self.sujeito()
+        else:
+            self.erro("Esperava 'O <atributo> de <personagem> é \"<texto>\"'", tok)
         self.esperar_palavra("e", descricao="é")
         if self.atual().tipo != TEXTO:
             self.erro("Coloque o texto entre aspas")
-        return DefinirTexto(tok.linha, sujeito, Nome(*chave_item(palavras)), self.texto())
+        return DefinirTexto(tok.linha, sujeito, Nome(*chave_item(palavras)), self.texto()), sujeito
 
     def verbo_de_texto(self):
         if self.aceitar("mora", "em"):
@@ -446,15 +554,25 @@ class Parser:
         return esquerda
 
     def condicao_e(self):
-        esquerda = self.condicao_simples()
+        esquerda, sujeito_atual = self.condicao_simples()
         while self.eh("e"):
             tok = self.avancar()
-            esquerda = E(tok.linha, esquerda, self.condicao_simples())
+            direita, novo_sujeito = self.condicao_simples(sujeito_implicito=sujeito_atual)
+            esquerda = E(tok.linha, esquerda, direita)
+            if novo_sujeito is not None:
+                sujeito_atual = novo_sujeito
         return esquerda
 
-    def condicao_simples(self):
+    def condicao_simples(self, sujeito_implicito=None):
         tok = self.atual()
-        sujeito = self.sujeito()
+        if sujeito_implicito is not None and (
+            self.eh("nao")
+            or self.eh(("tiver", "tem", "possui", "possuir"))
+            or self.eh_verbo_de_texto()
+        ):
+            sujeito = sujeito_implicito
+        else:
+            sujeito = self.sujeito()
         negar = self.aceitar("nao")
         if self.aceitar(("tiver", "tem", "possui", "possuir")):
             if negar and self.eh(("nenhum", "nenhuma")):
@@ -466,7 +584,7 @@ class Parser:
                 self.erro(f"Esperava 'tiver' depois de '{sujeito.exibicao}' na condição")
             texto = self.esperar(TEXTO, "um texto entre aspas")
             cond = TextoIgual(tok.linha, sujeito, atributo, texto.valor)
-        return Nao(tok.linha, cond) if negar else cond
+        return (Nao(tok.linha, cond) if negar else cond), sujeito
 
     def condicao_quantidade(self, linha, sujeito):
         for palavras, op in (
@@ -500,6 +618,8 @@ class Parser:
 
 
     def sujeito(self, atualizar=True, diferente_de=None):
+        if self.eh(ARTIGOS) and self.atual(1).tipo == PALAVRA:
+            self.avancar()
         tok = self.atual()
         if tok.tipo != PALAVRA:
             self.erro("Esperava o nome de um personagem")
@@ -547,6 +667,7 @@ class Parser:
             palavras.append(self.avancar().valor)
         if not palavras:
             self.erro("Esperava o nome de um item (ex.: maçãs)")
+        self.aceitar(PRONOMES_POSSE)
         return Nome(*chave_item(palavras))
 
     def texto(self):
@@ -572,9 +693,18 @@ class Parser:
                     tok, mostrar_encontrado=False,
                 )
             quem, oque = (p.strip() for p in referencia.split(".", 1))
+            if chave_personagem(quem) in PRONOMES:
+                if not self.recentes:
+                    self.erro(
+                        f"Não sei a quem '{quem}' se refere: cite o personagem antes",
+                        tok, mostrar_encontrado=False,
+                    )
+                sujeito_ref = self.recentes[0]
+            else:
+                sujeito_ref = Nome(chave_personagem(quem), quem)
             partes.append(Referencia(
                 tok.linha,
-                Nome(chave_personagem(quem), quem),
+                sujeito_ref,
                 Nome(*chave_item(separar_palavras_item(oque))),
             ))
             pos = fecha + 1

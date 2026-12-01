@@ -1,0 +1,18 @@
+# Este projeto utiliza exclusivamente a biblioteca padrão do Python (versão 3.9 ou superior).
+# Nenhuma biblioteca externa de terceiros é necessária para executar o compilador/interpretador.
+
+# Para instalar o pacote localmente em modo editável (habilita o comando "narrativa"):
+-e .
+
+# --- Guia rápido de instalação e execução ---
+# 1. Instalar (opcional):
+#    python -m pip install -r requirements.txt
+#
+# 2. Executar uma história:
+#    python -m narrativa executar exemplos/conto.hist
+#
+# 3. Executar exibindo a memória passo a passo:
+#    python -m narrativa executar --trace exemplos/conto.hist
+#
+# 4. Compilar uma história para código Python independente:
+#    python -m narrativa compilar exemplos/conto.hist

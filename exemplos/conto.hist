@@ -1,0 +1,16 @@
+# Exemplo básico de declaração, operações, laço e diálogo
+Narrador: "Era uma manhã de domingo no autódromo de Interlagos."
+
+Lucas mora em "São Paulo" e tem 3 voltas.
+Carla começa com 0 voltas e 10 pontos.
+
+Lucas diz: "Eu moro em {lucas.cidade} e ainda tenho {lucas.voltas} voltas na pista."
+
+Enquanto Lucas tiver voltas faça:
+    Ele dá 1 volta para Carla.
+    Então, Carla ganha 5 pontos.
+Fim do laço.
+
+Depois, Carla diz: "Que corrida incrível! Completei {carla.voltas} voltas e cheguei a {carla.pontos} pontos."
+
+Mostre tudo.
