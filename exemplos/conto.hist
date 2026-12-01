@@ -1,15 +1,15 @@
-# Exemplo básico de declaração, operações, laço e diálogo
-Maria tem 3 maçãs.
-Maria mora em "São Paulo".
-João tem 0 maçãs e 0 moedas.
+# Exemplo básico de narrativa fluida: declarações combinadas, conectivos, pronomes, laço e diálogo
+Narrador: "Era uma vez dois amigos na cidade de São Paulo."
+
+Certo dia, a Maria mora em "São Paulo" e tem 3 maçãs.
+João começa com 0 maçãs e 0 moedas.
 
 Maria diz: "Eu moro em {maria.cidade} e tenho {maria.maçãs} maçãs."
 
-Enquanto Maria tiver maçãs faça:
-    Maria dá 1 maçã para João.
-    João ganha 2 moedas.
+Então, enquanto Maria tiver maçãs faça:
+    Ela dá 1 maçã para o João.
+    Em seguida, João ganha 2 moedas.
 Fim do laço.
 
-João diz: "Obrigado Maria! Agora eu tenho {joão.maçãs} maçãs e {joao.moedas} moedas."
-
-Mostre tudo.
+Depois, ele diz: "Obrigado, Maria! Agora eu tenho {joão.maçãs} maçãs e {joão.moedas} moedas."
+Por fim, mostre tudo.
