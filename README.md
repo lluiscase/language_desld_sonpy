@@ -139,12 +139,3 @@ Erro de sintaxe na linha 5, coluna 1: Esperava 'Fim do laço' para fechar o bloc
 | Semântica (erro) | capítulo inexistente ou duplicado, item usado como texto e como número, divisão por 0 |
 | Semântica (aviso) | item usado sem valor, `Enquanto` cujo corpo não muda a condição, capítulo nunca usado |
 | Execução | dar/perder mais do que tem, `{maria.peras}` inexistente, laço passou do limite (padrão 10.000, `--limite-laco`), capítulo que chama a si mesmo sem fim |
-
-## Diferenças em relação à versão do Gemini
-
-* Atributos de texto têm nome próprio (`{maria.cidade}`, `{maria.status}`) em vez de
-  uma única chave `{maria.atributo}`, onde um texto apagava o outro.
-* Por padrão só aparece a saída da história (falas, narração, `Mostre`, perguntas).
-  O log de cada passo virou a opção `--trace`.
-* Frases não reconhecidas são **erro de sintaxe**. Antes eram ignoradas em silêncio.
-* Dar ou perder mais do que se tem é **erro**. Antes virava 0 sem aviso, ou mil mensagens repetidas dentro de um laço.
