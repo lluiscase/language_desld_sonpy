@@ -1,15 +1,16 @@
-# Exemplo básico de narrativa fluida: declarações combinadas, conectivos, pronomes, laço e diálogo
-Narrador: "Era uma vez dois amigos na cidade de São Paulo."
+# Exemplo básico de declaração, operações, laço e diálogo
+Narrador: "Era uma manhã de domingo no autódromo de Interlagos."
 
-Certo dia, a Maria mora em "São Paulo" e tem 3 maçãs.
-João começa com 0 maçãs e 0 moedas.
+Lucas mora em "São Paulo" e tem 3 voltas.
+Carla começa com 0 voltas e 10 pontos.
 
-Maria diz: "Eu moro em {maria.cidade} e tenho {maria.maçãs} maçãs."
+Lucas diz: "Eu moro em {lucas.cidade} e ainda tenho {lucas.voltas} voltas na pista."
 
-Então, enquanto Maria tiver maçãs faça:
-    Ela dá 1 maçã para o João.
-    Em seguida, João ganha 2 moedas.
+Enquanto Lucas tiver voltas faça:
+    Ele dá 1 volta para Carla.
+    Então, Carla ganha 5 pontos.
 Fim do laço.
 
-Depois, ele diz: "Obrigado, Maria! Agora eu tenho {joão.maçãs} maçãs e {joão.moedas} moedas."
-Por fim, mostre tudo.
+Depois, Carla diz: "Que corrida incrível! Completei {carla.voltas} voltas e cheguei a {carla.pontos} pontos."
+
+Mostre tudo.
